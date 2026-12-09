@@ -9,17 +9,23 @@ The goal is to predict, for each e-commerce session, which items the user will *
 
 ## Results
 
-Each row is one submission. Scores are the Kaggle **private** scores.
+Each row is one submission (the version number is the Kaggle notebook version). Scores are the Kaggle **private** scores. Versions that are not listed were not submitted.
 
-| # | Method | Private score |
-|---|--------|---------------|
+| Version | Method | Private score |
+|---------|--------|---------------|
 | 1 | Baseline: the 20 most popular items, same list for every session | 0.00550 |
 | 2 | Co-visitation matrix (last 20 events per session, recency-weighted), filled with popular items | 0.10191 |
-| 3 | Co-visitation + the last 5 items of the session kept first (`SEEN_N=5`) | 0.45216 |
-| 4 | Co-visitation + last 10 session items (`SEEN_N=10`) + word2vec neighbors to fill remaining slots (dim 64) | 0.50532 |
-| 5 | Final notebook: 1-day time window, type weights, buy-only matrix, separate lists for clicks vs carts/orders, word2vec fill | 0.53285 |
+| 4 | + the last 5 items of the session kept first (`SEEN_N=5`) | 0.45216 |
+| 5 | Same, with `SEEN_N=3` | 0.41481 |
+| 7 | Same, with `SEEN_N=10` | 0.49570 |
+| 9 | `SEEN_N=10`, 600k training sessions | 0.50528 |
+| 12 | + word2vec neighbors to fill the remaining slots (dim 64) | 0.50532 |
+| **13** | **Final:** 1-day window, type weights 1/6/3, buy-only matrix (`BUY_W=2`), separate lists for clicks vs carts/orders, word2vec fill, 1M training sessions | **0.53285** |
 
-Keeping the items already seen in the session at the top of the list was the biggest single gain (0.10 → 0.45), which shows that users often come back to items they already looked at.
+What the table shows:
+- Keeping the items already seen in the session at the top of the list is the biggest single gain (0.10 → 0.45), and keeping more of them helps (`SEEN_N` 3 → 5 → 10: 0.41 → 0.45 → 0.50).
+- The word2vec fill changed the score very little between versions 9 and 12 (0.50528 → 0.50532). These versions may differ in other settings, so this is only indicative.
+- The last version improved the score by about 0.028 over version 12, but several changes were made together, so the effect of each one was not measured separately.
 
 ## Method
 
@@ -27,10 +33,9 @@ Keeping the items already seen in the session at the top of the list was the big
 2. **Co-visitation matrix** – two items that appear in the same sessions are considered related. For each item we keep its 20 most co-visited items. A session's recent items count more than old ones (weight `1 / (1 + rank)`).
 3. **Items from the current session** – the last `SEEN_N` items of the session are placed at the top of the list, then the co-visitation candidates.
 4. **word2vec fill** – a word2vec model is trained on the sessions (each session is a "sentence", each item a "word"). When a session has fewer than 20 candidates, the list is completed with the nearest items in the embedding space, then with popular items if needed.
-5. **Final version improvements**
-   - co-visitation restricted to events less than **1 day** apart;
-   - pairs weighted by event type (click = 1, cart = 6, order = 3);
-   - a second matrix built **only from carts and orders** (14-day window), used for the `carts` and `orders` predictions;
+5. **Final version**
+   - co-visitation restricted to events less than **1 day** apart, with pairs weighted by event type (click = 1, cart = 6, order = 3);
+   - a second matrix built **only from carts and orders** (14-day window), added to the scores for the `carts` and `orders` predictions;
    - a **different list for `clicks`** and for **`carts` / `orders`**: for carts and orders, items already carted or ordered in the session come first.
 
 ## Parameters of the final notebook
@@ -67,8 +72,9 @@ word2vec is by far the slowest step.
 
 ## Repository content
 
-- `notebook-of-otto-s-mors-competition.ipynb` – the Kaggle notebook.
+- `notebook-of-otto-s-mors-competition.ipynb` – the Kaggle notebook (final version).
 - The OTTO data and the generated `submission.csv` (about 760 MB) are **not** included: they are too large for GitHub and the data belongs to the competition.
+- `predictions_sample.csv` – the first 1,000 rows of the submission file, to show the format.
 
 ## Limitations and next steps
 
